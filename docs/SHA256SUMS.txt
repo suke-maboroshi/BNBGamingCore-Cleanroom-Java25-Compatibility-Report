@@ -1,0 +1,3 @@
+5634b2fcbf98b70d870c653f546f7dc8fb9d96e9b4bf7f6f2e5b737c45dac09a  BNBGamingCore-1.12.2-0.12.0-cleanroom-java25-compat.jar
+
+注意: 対象JAR本体はこのリポジトリに含まれていません。SHA-256はローカル保管物の識別用です。
