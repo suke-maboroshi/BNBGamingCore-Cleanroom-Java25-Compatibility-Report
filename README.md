@@ -1,51 +1,48 @@
-# BNBGamingCore × Cleanroom / Java 25 compatibility notes
+# BNBGamingCore compatibility investigation for Cleanroom / Java 25
 
-このリポジトリは、Minecraft 1.12.2 / SkyFactory 4.2.4 環境で発生した BNBGamingCore の互換性問題について、再現調査・実行時バイトコード検査・ローカル修正・検証結果を記録するための資料置き場です。
+This repository contains independently collected reproduction notes, runtime-bytecode observations, and validation results for BNBGamingCore 1.12.2-0.12.0 in a Minecraft 1.12.2 / SkyFactory 4.2.4 environment running Cleanroom and Java 25.
 
-- **非公式資料です。** BNBGamingCore、Cleanroom、SkyFactory 4 の公式プロジェクトではありません。
-- **元MODのJAR、改変JAR、元ソースコード、逆コンパイルしたコードは収録していません。**
-- ローカル修正版JARのハッシュ値は識別・検証用に記載していますが、JAR本体の再配布は行いません。
-- このリポジトリは、まずPrivateで管理します。
+**This is an unofficial technical report.** It is not affiliated with or endorsed by the BNBGamingCore, Cleanroom, or SkyFactory 4 projects.
 
-## 対象・検証環境
+## Scope at a glance
 
-- Minecraft 1.12.2 / SkyFactory 4 4.2.4
-- Cleanroom 0.7.19-alpha
-- OpenJDK 25.0.2
-- BNBGamingCore 1.12.2-0.12.0
-- BNBGamingLib 1.12.2-2.17.6
-- Triumph 1.12.2-3.19.2
-- Topography 1.12.2-1.14.2
-- Fugue 0.25.5
+- Runtime under test: Minecraft 1.12.2, SkyFactory 4 4.2.4, Cleanroom 0.7.19-alpha, OpenJDK 25.0.2.
+- Primary issue: the BNBGamingCore FunctionReloadEvent.Post transformer expected an INVOKESPECIAL instruction, but the matching call in the tested runtime FunctionManager bytecode was INVOKEVIRTUAL.
+- Local workaround: the transformer was changed to accept both invocation opcodes while preserving its owner, method-name, and descriptor checks.
+- Runtime outcome: the patched hook was reached, dispatched to Triumph's handler, and returned normally; Triumph loaded 23 custom command functions and Topography ran its initial function.
+- Broader audit: all 20 configurable BNBGamingCore transformers were activated in a Java 25 / Cleanroom test run using a local probe mod; the expected hooks or replacements were observed in the transformed runtime classes.
+- Additional local fixes: an MCP/SRG method-name fallback in AdvancementCompletion, and an early-return control-flow issue in WorldServerEvents.
 
-この組み合わせ以外での互換性は保証・検証していません。
+## Main documents
 
-## 主な調査結果
+- [Issue #761 technical supplement](docs/ISSUE-761-TECHNICAL-SUPPLEMENT.md) — concise English report intended as supporting material for the Cleanroom issue.
+- [Japanese validation report](docs/VERIFICATION-JA.md) — environment, complete 20-transformer matrix, test boundaries, and local JAR identification.
+- [Japanese change log](docs/CHANGELOG-JA.md) — summary of the three local transformer changes.
+- [Cleanroom public information notes](docs/CLEANROOM-OFFICIAL-INFO-JA.md) — official public documentation, kept separate from the runtime observations.
+- [Third-party rights and distribution note](docs/THIRD-PARTY-RIGHTS.md) — why no BNBGamingCore binary or source-derived patch is distributed here.
+- [Japanese README](README-JA.md).
 
-1. `FunctionManager.func_193059_f()V` 内の `func_193061_h()V` 呼び出しは、検証環境の実行時バイトコードでは `INVOKEVIRTUAL`（opcode 182）。元のBNBGamingCore transformerは `INVOKESPECIAL`（opcode 183）のみを要求していました。
-2. FunctionReload transformerが両opcodeを受け入れるローカル修正を適用し、Triumphのイベントハンドラー到達とカスタム関数23件のロードを確認しました。
-3. AdvancementCompletion transformerがMCP名 `isDone()Z` のみを探す問題に対し、SRG名 `func_192105_a()Z` も解決するよう修正しました。
-4. WorldServerEvents transformerがtickフックを挿入した時点でreturnし、updateEntitiesフックをスキップする制御フロー上の問題を修正しました。
-5. probe modを用いたJava 25実行で、20個すべての設定可能Transformerについて変換後クラス内のフック／置換を確認しました。これは全20イベントを購読側まで個別に実動作確認したという意味ではありません。
+## Related upstream issue
 
-詳細は [検証報告](docs/VERIFICATION-JA.md)、[変更履歴](docs/CHANGELOG-JA.md)、[Cleanroom公開情報メモ](docs/CLEANROOM-OFFICIAL-INFO-JA.md)、[権利関係の注意](docs/LEGAL-NOTES-JA.md) を参照してください。
+[CleanroomMC/Cleanroom #761](https://github.com/CleanroomMC/Cleanroom/issues/761)
 
-## 関連Issue
+The issue asks whether the observed FunctionManager bytecode shape is expected under Cleanroom and whether any Cleanroom-specific compatibility action is recommended. The local evidence points to an overly strict matcher in BNBGamingCore; it does not establish that Cleanroom itself is defective.
 
-- [CleanroomMC/Cleanroom #761](https://github.com/CleanroomMC/Cleanroom/issues/761) — FunctionReloadEvent.Post hook injection mismatch
+## What is deliberately not included
 
-## ローカル修正版JARの識別情報
+This repository does not contain BNBGamingCore's original or modified JAR, its source code, decompiled code, or a binary patch. The local compatibility JAR's SHA-256 is recorded only to identify the privately held test artifact. No download or redistribution is provided.
 
-最終確認したローカルJAR（このリポジトリには収録していません）:
+## Test artifact identity
 
-`BNBGamingCore-1.12.2-0.12.0-cleanroom-java25-compat.jar`
+Locally held artifact (not included in this repository):
 
-SHA-256:
+- Filename: BNBGamingCore-1.12.2-0.12.0-cleanroom-java25-compat.jar
+- SHA-256: 5634b2fcbf98b70d870c653f546f7dc8fb9d96e9b4bf7f6f2e5b737c45dac09a
 
-`5634b2fcbf98b70d870c653f546f7dc8fb9d96e9b4bf7f6f2e5b737c45dac09a`
+The tested JAR retained the original 94 archive entries and manifest; exactly three class files were modified. This is a description of the private test artifact, not a claim that redistribution is authorized.
 
-## 権利・ライセンスに関する注意
+## Important limitations
 
-このリポジトリにはBNBGamingCoreの実行ファイル・ソースコード・改変コードを含めません。BNBGamingCoreおよびその他の第三者プロジェクトに関する著作権・ライセンスは、それぞれの権利者に留保されます。このリポジトリの資料は、元MODの再配布・改変・派生物公開の許可を意味しません。
+The results apply to the stated modpack and runtime combination. Observing a hook in transformed bytecode is not the same as exercising every event through a real event subscriber. The report distinguishes transformation verification from end-to-end event execution and documents the limits of the separate ASM verifier tests.
 
-このリポジトリには包括的なオープンソースライセンスを付与していません。内容の再利用が必要な場合は、事前にリポジトリ所有者へ確認してください。
+For Japanese-language detail, see the linked validation report.
